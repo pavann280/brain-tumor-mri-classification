@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/
+.venv/
+.DS_Store
+# keep trained models out of git if they are large; see README for sharing options
+# models/*.h5
+venv/
+archive/
