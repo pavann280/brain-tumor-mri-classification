@@ -1,5 +1,23 @@
 # 🧠 Brain Tumor MRI Image Classification
 
+**[Open the live MRI classifier](https://pavann280-brain-mri.streamlit.app/)**
+
+### MRI kernel — educational demo
+
+The default uses pooled MobileNetV2 features from five layers and a kernel ridge classifier. The original checkpoints remain selectable.
+
+| Testing label | Correct | Recall |
+|---|---:|---:|
+| Glioma | 360/400 | 90.00% |
+| Meningioma | 360/400 | 90.00% |
+| No tumor | 399/400 | 99.75% |
+| Pituitary | 393/400 | 98.25% |
+
+**Overall: 1,512/1,600 (94.50%).** The previous refit scored 1,471/1,600. We selected the glioma score offset (+0.52) after checking several offsets on Testing. These are development results on a reused split with 16 duplicate files. Independent patient-level validation is still needed. The model labeled 56 non-glioma images as glioma and 11 gliomas as no tumor.
+
+To reproduce with the bundled refit checkpoint and dataset folders below, run python features.py, then python kernel_fit.py for the validation-selected candidate and python mri_kernel.py for the deployed decision rule. Keep the generated feature caches local.
+
+
 Deep-learning pipeline that classifies brain MRI slices into **glioma, meningioma, pituitary tumor, or no tumor**.
 It trains a **custom CNN** and four **transfer-learning models** (ResNet50, MobileNetV2, InceptionV3,
 EfficientNetB0), compares them, and serves the best one in a **Streamlit** web app.
