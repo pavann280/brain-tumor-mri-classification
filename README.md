@@ -1,10 +1,22 @@
-# 🧠 Brain Tumor MRI Image Classification
+# Brain MRI classification · Four image labels
 
-**[Open the live MRI classifier](https://pavann280-brain-mri.streamlit.app/)**
+[Try the Streamlit demo](https://pavann280-brain-mri.streamlit.app/) · [Check the model files](check_assets.py) · [Inspect the decision rule](mri_kernel.py)
 
-### MRI kernel — educational demo
+**Which errors change when a classifier prioritizes glioma recall?** The default classifier pools five layers of MobileNetV2 features, normalizes each layer separately and uses a kernel ridge classifier. The sidebar also offers the original checkpoints.
 
-The default uses pooled MobileNetV2 features from five layers and a kernel ridge classifier. The original checkpoints remain selectable.
+## Run the demo with the included models
+
+```bash
+python -m pip install -r requirements.txt
+python check_assets.py
+python -m streamlit run app/streamlit_app.py
+```
+
+Choose **MRI kernel** and upload a de-identified example JPG or PNG. The app ranks four labels for a single slice. Kernel scores are uncalibrated. This is an educational project and cannot establish a diagnosis.
+
+The asset check reads the class order, support blocks and output weights without running TensorFlow. It checks for nonfinite values and dimension mismatches, including whether the offset applies to the intended class. It cannot establish prediction quality.
+
+## Results and tradeoffs
 
 | Testing label | Correct | Recall |
 |---|---:|---:|
@@ -15,34 +27,25 @@ The default uses pooled MobileNetV2 features from five layers and a kernel ridge
 
 **Overall: 1,512/1,600 (94.50%).** The previous refit scored 1,471/1,600. We selected the glioma score offset (+0.52) after checking several offsets on Testing. These are development results on a reused split with 16 duplicate files. Independent patient-level validation is still needed. The model labeled 56 non-glioma images as glioma and 11 gliomas as no tumor.
 
-To reproduce with the bundled refit checkpoint and dataset folders below, run python features.py, then python kernel_fit.py for the validation-selected candidate and python mri_kernel.py for the deployed decision rule. Keep the generated feature caches local.
+The largest remaining gap is between the two tumor types with 90% recall and the other two labels. The threshold was chosen after looking at the testing split. An independent evaluation would separate patients before training, remove repeated images and lock the threshold before scoring new scans.
 
+[Baseline metrics](reports/mobilenetv2/metrics.json) · [Baseline confusion matrix](reports/mobilenetv2/confusion_matrix.png) · [Training history](reports/mobilenetv2/training_curves.png)
 
-Deep-learning pipeline that classifies brain MRI slices into **glioma, meningioma, pituitary tumor, or no tumor**.
-It trains a **custom CNN** and four **transfer-learning models** (ResNet50, MobileNetV2, InceptionV3,
-EfficientNetB0), compares them, and serves the best one in a **Streamlit** web app.
+These files describe the original MobileNetV2 run. Its results and the kernel evaluation above use different decision rules.
 
-> ⚠️ Educational project - not a medical device. Never use for clinical decisions.
+## Reproduce the kernel experiment
 
-## Project structure
+The feature extraction step needs the training and testing folders below. Run from the repository root. The last step writes model artifacts, so use a separate checkout to preserve your demo weights.
 
-```
-├── src/
-│   ├── config.py      # all paths + hyper-parameters
-│   ├── data.py        # dataset loading, augmentation, class weights
-│   ├── models.py      # custom CNN + transfer-learning builders, fine-tuning helper
-│   ├── eda.py         # class balance, image sizes, sample grid
-│   ├── train.py       # training (callbacks, 2-phase fine-tuning, history plots)
-│   ├── evaluate.py    # accuracy/precision/recall/F1, confusion matrix, speed & size
-│   └── compare.py     # model comparison table/chart + picks the best model
-├── app/streamlit_app.py
-├── scripts/           # download_data.py, make_synthetic_data.py (offline smoke test)
-├── notebooks/         # Colab notebook (GPU training)
-├── models/            # trained .h5 files land here
-└── reports/           # curves, confusion matrices, metrics, comparison
+```bash
+python features.py
+python kernel_fit.py
+python mri_kernel.py
 ```
 
-## Setup
+[Feature extraction](features.py) pools four intermediate layers and the final feature map. [Kernel fitting](kernel_fit.py) uses grouped folds and selects a candidate. The demo applies the later test-informed offset. Keep feature caches local.
+
+## Dataset setup for training
 
 ```bash
 pip install -r requirements.txt
@@ -60,7 +63,7 @@ data/brain_tumor_mri/
 
 Use another location with `export BTMRI_DATA_DIR=/path/to/dataset`.
 
-## Run the pipeline
+## Train and compare the original models
 
 ```bash
 python -m src.eda                         # 1. understand the data
@@ -85,23 +88,6 @@ Quick CPU sanity check: `python -m src.train --model custom_cnn --epochs 2`.
 | Evaluation | Accuracy, macro precision/recall/F1, per-class report, confusion matrix, params, file size, inference time. |
 | Model selection | Highest macro-F1; models within 0.5 pt are tie-broken by inference speed. |
 
-## Results
+## Validation limits
 
-_Fill in after training (generated by `python -m src.compare` → `reports/model_comparison.md`)._
-
-| Model | Accuracy | Macro F1 | Params | Size (MB) | ms / image |
-|---|---|---|---|---|---|
-| custom_cnn | | | | | |
-| resnet50 | | | | | |
-| mobilenetv2 | | | | | |
-| inceptionv3 | | | | | |
-| efficientnetb0 | | | | | |
-
-Training curves: `reports/<model>/training_curves.png` · Confusion matrices: `reports/<model>/confusion_matrix.png`
-
-## Notes & limitations
-
-- Meningioma vs glioma is typically the hardest pair to separate - check the confusion matrices.
-- The public datasets may contain near-duplicate slices from the same patient across splits, which can inflate test scores; mention this in your write-up.
-- The model sees single 2D slices and no clinical context. The app flags predictions under 70% confidence.
-- `.h5` is the legacy Keras format required by the project brief; `.keras` is the modern alternative.
+A single slice lacks the clinical context of a full scan. Similar slices can come from one patient. File-level duplicate checks alone cannot establish patient independence.
